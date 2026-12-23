@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Forza Mini HUD</title>
+  <style>
+    :root {
+      --bg: #090e17;
+      --surface: rgba(16, 24, 38, 0.94);
+      --border: rgba(56, 189, 248, 0.34);
+      --border-dim: rgba(148, 163, 184, 0.16);
+      --accent: #38bdf8;
+      --accent-soft: rgba(56, 189, 248, 0.16);
+      --accent-glow: rgba(56, 189, 248, 0.38);
+      --text: #eef4fb;
+      --muted: #94a3b8;
+      --dim: #64748b;
+      --font-sans: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+      --font-mono: "Cascadia Mono", "Consolas", monospace;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      user-select: none;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .hud {
+      width: 100%;
+      height: 100%;
+      padding: 9px 10px 8px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      background:
+        radial-gradient(140px 90px at 15% 0%, rgba(56, 189, 248, 0.14), transparent 72%),
+        var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+    }
+
+    /* Üst satır: durum, profil ve ayar ikonu */
+    .hud-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+    }
+
+    .pill-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      height: 22px;
+      padding: 0 7px;
+      border-radius: 999px;
+      border: 1px solid var(--border-dim);
+      background: rgba(8, 12, 21, 0.72);
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 10.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.12s;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .pill-btn:hover {
+      border-color: var(--border);
+      color: var(--text);
+    }
+
+    .pill-btn.is-on {
+      border-color: rgba(56, 189, 248, 0.45);
+      background: var(--accent-soft);
+      color: var(--text);
+    }
+
+    .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--dim);
+      flex-shrink: 0;
+    }
+
+    .pill-btn.is-on .dot {
+      background: var(--accent);
+      box-shadow: 0 0 8px var(--accent);
+    }
+
+    .profile-chip {
+      max-width: 78px;
+      color: var(--text);
+    }
+
+    .icon-btn {
+      width: 22px;
+      height: 22px;
+      padding: 0;
+      border-radius: 7px;
+      border: 1px solid var(--border-dim);
+      background: rgba(8, 12, 21, 0.72);
+      color: var(--muted);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: all 0.12s;
+    }
+
+    .icon-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    /* Orta: Vites + Sol Tık / Hız göstergesi */
+    .hud-mid {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 2px 2px;
+    }
+
+    .gear-box {
+      display: flex;
+      align-items: baseline;
+      gap: 5px;
+    }
+
+    .gear-num {
+      font-family: var(--font-mono);
+      font-size: 40px;
+      font-weight: 780;
+      line-height: 0.95;
+      color: var(--accent);
+      text-shadow: 0 0 18px var(--accent-glow);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .gear-sub {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.15;
+    }
+
+    .gear-lbl {
+      font-size: 9px;
+      letter-spacing: 0.1em;
+      color: var(--dim);
+      font-weight: 700;
+    }
+
+    .gear-mult {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .state-col {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 4px;
+    }
+
+    .mini-tag {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 6px;
+      border: 1px solid var(--border-dim);
+      background: rgba(8, 12, 21, 0.65);
+      color: var(--dim);
+      font-variant-numeric: tabular-nums;
+      transition: all 0.1s;
+    }
+
+    .mini-tag.is-active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.25);
+    }
+
+    .mini-tag.is-boost {
+      color: var(--text);
+    }
+
+    /* Direksiyon + Pedallar */
+    .hud-bars {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .steer-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .steer-track {
+      position: relative;
+      flex: 1;
+      height: 12px;
+      border-radius: 999px;
+      background: rgba(5, 8, 15, 0.92);
+      border: 1px solid var(--border-dim);
+      overflow: hidden;
+    }
+
+    .steer-mid {
+      position: absolute;
+      top: 1px;
+      bottom: 1px;
+      left: 50%;
+      width: 1.5px;
+      transform: translateX(-50%);
+      background: rgba(226, 232, 240, 0.36);
+      z-index: 2;
+    }
+
+    .steer-fill {
+      position: absolute;
+      top: 2px;
+      bottom: 2px;
+      left: 50%;
+      width: 0%;
+      border-radius: 999px;
+      background: var(--accent);
+      box-shadow: 0 0 10px var(--accent-glow);
+    }
+
+    .steer-pct {
+      width: 36px;
+      text-align: right;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .pedals {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .pedal-item {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .pedal-item span {
+      font-family: var(--font-mono);
+      font-size: 9px;
+      color: var(--dim);
+      width: 14px;
+    }
+
+    .pedal-bar {
+      flex: 1;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(5, 8, 15, 0.9);
+      border: 1px solid var(--border-dim);
+      overflow: hidden;
+    }
+
+    .pedal-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      border-radius: 999px;
+    }
+
+    .pedal-fill.is-lt {
+      background: rgba(148, 163, 184, 0.85);
+    }
+
+    /* Alt hızlı ayar satırı */
+    .hud-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 5px;
+      padding-top: 5px;
+      border-top: 1px solid rgba(148, 163, 184, 0.12);
+    }
+
+    .sens-stepper {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      background: rgba(8, 12, 21, 0.78);
+      border: 1px solid var(--border-dim);
+      border-radius: 8px;
+      padding: 1px 2px;
+    }
+
+    .step-btn {
+      width: 20px;
+      height: 20px;
+      border: none;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--muted);
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      line-height: 1;
+    }
+
+    .step-btn:hover {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .sens-val {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text);
+      padding: 0 3px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .mode-btn {
+      height: 24px;
+      padding: 0 7px;
+      border-radius: 8px;
+      border: 1px solid var(--border-dim);
+      background: rgba(8, 12, 21, 0.78);
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 10px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.12s;
+    }
+
+    .mode-btn.is-soltik {
+      border-color: rgba(56, 189, 248, 0.42);
+      color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .mode-btn:hover {
+      border-color: var(--accent);
+      color: var(--text);
+    }
+  </style>
+</head>
+<body>
+  <div class="hud">
+    <div class="hud-top">
+      <button id="hud-toggle" class="pill-btn is-on" type="button" title="Motoru aç / kapat (K)">
+        <span class="dot"></span>
+        <span id="hud-toggle-lbl">Açık</span>
+      </button>
+
+      <button id="hud-profile" class="pill-btn profile-chip" type="button" title="Sonraki profile geç">
+        Viraj
+      </button>
+
+      <button id="hud-expand" class="icon-btn" type="button" title="Tam ayar panelini aç">
+        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3" />
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+        </svg>
+      </button>
+    </div>
+
+    <div class="hud-mid pywebview-drag-region" title="Taşımak için sürükleyin">
+      <div class="gear-box">
+        <div id="hud-gear" class="gear-num">1</div>
+        <div class="gear-sub">
+          <span class="gear-lbl">VİTES</span>
+          <span id="hud-gear-mult" class="gear-mult">×1.00</span>
+        </div>
+      </div>
+
+      <div class="state-col">
+        <span id="hud-lmb" class="mini-tag">Sol Tık</span>
+        <span id="hud-speed" class="mini-tag is-boost">Hız 1.0×</span>
+      </div>
+    </div>
+
+    <div class="hud-bars">
+      <div class="steer-wrap">
+        <div class="steer-track">
+          <div class="steer-mid"></div>
+          <div id="hud-steer-fill" class="steer-fill"></div>
+        </div>
+        <span id="hud-steer-pct" class="steer-pct">0%</span>
+      </div>
+
+      <div class="pedals">
+        <div class="pedal-item">
+          <span>RT</span>
+          <div class="pedal-bar"><div id="hud-rt" class="pedal-fill"></div></div>
+        </div>
+        <div class="pedal-item">
+          <span>LT</span>
+          <div class="pedal-bar"><div id="hud-lt" class="pedal-fill is-lt"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="hud-foot">
+      <div class="sens-stepper" title="Hassasiyeti hızlı ayarla">
+        <button id="hud-sens-down" class="step-btn" type="button">−</button>
+        <span id="hud-sens-val" class="sens-val">0.0020</span>
+        <button id="hud-sens-up" class="step-btn" type="button">+</button>
+      </div>
+
+      <button id="hud-mode-btn" class="mode-btn is-soltik" type="button" title="Sol Tık / Sürekli Fare modunu değiştir">
+        Sol Tık
+      </button>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+      let motorAktif = true;
+
+      const $ = (id) => document.getElementById(id);
+      const api = () => (window.pywebview && window.pywebview.api ? window.pywebview.api : null);
+
+      window.guncelleDurum = function guncelleDurum(st) {
+        if (!st) return;
+        motorAktif = Boolean(st.aktif);
+
+        const toggleBtn = $("hud-toggle");
+        toggleBtn.classList.toggle("is-on", motorAktif);
+        $("hud-toggle-lbl").textContent = motorAktif ? "Açık" : "Kapalı";
+        $("hud-profile").textContent = st.aktif_profil || "-";
+
+        $("hud-gear").textContent = String(st.vites || 1);
+        $("hud-gear-mult").textContent = `×${Number(st.vites_carpani || 1).toFixed(2)}`;
+
+        const lmbEl = $("hud-lmb");
+        if (st.sol_tik_modu) {
+          lmbEl.textContent = st.hassas_mod_aktif ? "Hassas" : "Sol Tık";
+          lmbEl.classList.toggle("is-active", Boolean(st.sol_tik_basili || st.hassas_mod_aktif));
+        } else {
+          lmbEl.textContent = st.hassas_mod_aktif ? "Hassas" : "Sürekli";
+          lmbEl.classList.toggle("is-active", Boolean(st.forza_aktif && st.aktif));
+        }
+
+        const speedEl = $("hud-speed");
+        const mult = Number(st.hiz_carpani || 1.0);
+        speedEl.textContent = `Hız ${mult.toFixed(1)}×`;
+        speedEl.classList.toggle("is-active", mult > 1.15);
+
+        const out = Math.max(-1, Math.min(1, Number(st.direksiyon_cikis || 0)));
+        const fill = $("hud-steer-fill");
+        if (out >= 0) {
+          fill.style.left = "50%";
+          fill.style.width = `${(out * 50).toFixed(1)}%`;
+        } else {
+          const w = Math.abs(out) * 50;
+          fill.style.left = `${(50 - w).toFixed(1)}%`;
+          fill.style.width = `${w.toFixed(1)}%`;
+        }
+        const sign = out > 0.005 ? "+" : "";
+        $("hud-steer-pct").textContent = `${sign}${Math.round(out * 100)}%`;
+
+        $("hud-rt").style.width = `${Math.max(0, Math.min(100, Number(st.gaz || 0) * 100)).toFixed(1)}%`;
+        $("hud-lt").style.width = `${Math.max(0, Math.min(100, Number(st.fren || 0) * 100)).toFixed(1)}%`;
+
+        $("hud-sens-val").textContent = Number(st.baz_hassasiyet || 0.002).toFixed(4);
+
+        const modeBtn = $("hud-mode-btn");
+        modeBtn.classList.toggle("is-soltik", Boolean(st.sol_tik_modu));
+        modeBtn.textContent = st.sol_tik_modu ? "Sol Tık" : "Sürekli";
+      };
+
+      $("hud-toggle").addEventListener("click", () => {
+        const a = api();
+        if (a) a.motor_durumu_ayarla(!motorAktif);
+      });
+
+      $("hud-profile").addEventListener("click", () => {
+        const a = api();
+        if (a) a.sonraki_profil_gec();
+      });
+
+      $("hud-expand").addEventListener("click", () => {
+        const a = api();
+        if (a) a.tam_pencere_ac();
+      });
+
+      $("hud-sens-down").addEventListener("click", () => {
+        const a = api();
+        if (a) a.hassasiyet_adim_degistir(-1);
+      });
+
+      $("hud-sens-up").addEventListener("click", () => {
+        const a = api();
+        if (a) a.hassasiyet_adim_degistir(1);
+      });
+
+      $("hud-mode-btn").addEventListener("click", () => {
+        const a = api();
+        if (a) a.sol_tik_modu_degistir();
+      });
+
+      // ~30 Hz canlı durum çekme (evaluate_js kilidi olmadan kararlı çalışır)
+      let pollBusy = false;
+      async function pollLoop() {
+        const a = api();
+        if (a && !pollBusy && !document.hidden) {
+          pollBusy = true;
+          try {
+            const st = await a.durum_al();
+            if (st) window.guncelleDurum(st);
+          } catch (_e) {
+            // Pencere gizlenirken/kapanırken sessizce atla
+          } finally {
+            pollBusy = false;
+          }
+        }
+        setTimeout(pollLoop, 33);
+      }
+
+      if (api()) {
+        pollLoop();
+      } else {
+        window.addEventListener("pywebviewready", pollLoop, { once: true });
+      }
+    })();
+  </script>
+</body>
+</html>
